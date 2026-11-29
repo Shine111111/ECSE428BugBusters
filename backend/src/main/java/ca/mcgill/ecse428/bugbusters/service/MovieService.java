@@ -79,28 +79,31 @@ public class MovieService {
      */
     public List<Movie> sortAllMovies(String criterion, String direction) {
         String property = toSortProperty(criterion);
-        boolean descending = toSortDirection(direction) == Sort.Direction.DESC;
+        boolean descending = SortDirection.fromString(direction).isDescending();
 
         return switch (property) {
             case "ratings" -> descending
-                    ? movieRepository.findAllByOrderByRatingsDesc()
-                    : movieRepository.findAllByOrderByRatingsAsc();
+                    ? movieRepository.findAllByOrderByRatingsDescTitleAsc()
+                    : movieRepository.findAllByOrderByRatingsAscTitleAsc();
             case "startYear" -> descending
-                    ? movieRepository.findAllByOrderByStartYearDesc()
-                    : movieRepository.findAllByOrderByStartYearAsc();
+                    ? movieRepository.findAllByOrderByStartYearDescTitleAsc()
+                    : movieRepository.findAllByOrderByStartYearAscTitleAsc();
+            case "numVotes" -> descending
+                    ? movieRepository.findAllByOrderByNumVotesDescTitleAsc()
+                    : movieRepository.findAllByOrderByNumVotesAscTitleAsc();
             default -> movieRepository.findAll(buildSort(criterion, direction));
         };
     }
 
     private Sort buildSort(String criterion, String direction) {
         String property = toSortProperty(criterion);
-        Sort.Direction sortDirection = toSortDirection(direction);
+        Sort.Direction sortDirection = SortDirection.fromString(direction).toSpringDirection();
 
         Sort.Order primary = new Sort.Order(sortDirection, property);
         if ("title".equals(property)) {
-            primary = primary.ignoreCase();
+            return Sort.by(primary.ignoreCase());
         }
-        // Tie-break by title so ordering is deterministic
+        // Tie-break by title ascending (case-insensitive) so ordering is deterministic
         return Sort.by(primary, Sort.Order.asc("title").ignoreCase());
     }
 
@@ -112,15 +115,6 @@ public class MovieService {
             case "views" -> "numVotes";
             case "release_year", "year", "start_year" -> "startYear";
             default -> throw new IllegalArgumentException("Invalid sort criterion");
-        };
-    }
-
-    private Sort.Direction toSortDirection(String direction) {
-        String normalized = direction == null ? "" : direction.trim().toLowerCase();
-        return switch (normalized) {
-            case "ascending", "asc" -> Sort.Direction.ASC;
-            case "descending", "desc" -> Sort.Direction.DESC;
-            default -> throw new IllegalArgumentException("Invalid sort direction");
         };
     }
 }
